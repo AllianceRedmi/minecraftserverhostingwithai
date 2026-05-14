@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI CraftHost — Умный хостинг Minecraft серверов</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        mc: { dark: '#0a0a12', panel: '#12121f', card: '#1a1a2e', accent: '#00ff88', purple: '#a855f7', danger: '#ef4444', warn: '#f59e0b' },
+                    },
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s ease-in-out infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'slide-in': 'slideIn 0.4s ease-out',
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'glow': 'glow 2s ease-in-out infinite',
+                        'scan': 'scan 2s linear infinite',
+                    },
+                    keyframes: {
+                        float: { '0%,100%': { transform: 'translateY(0px)' }, '50%': { transform: 'translateY(-10px)' } },
+                        slideUp: { '0%': { transform: 'translateY(20px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
+                        slideIn: { '0%': { transform: 'translateX(-20px)', opacity: '0' }, '100%': { transform: 'translateX(0)', opacity: '1' } },
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        glow: { '0%,100%': { boxShadow: '0 0 5px #00ff88, 0 0 10px #00ff88' }, '50%': { boxShadow: '0 0 20px #00ff88, 0 0 40px #00ff88' } },
+                        scan: { '0%': { top: '0%' }, '100%': { top: '100%' } },
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.1.0/index.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.1.0/index.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #0a0a12; color: #e0e0e0; overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #12121f; }
+        ::-webkit-scrollbar-thumb { background: #00ff88; border-radius: 3px; }
+        .glass { background: rgba(18,18,31,0.8); backdrop-filter: blur(12px); border: 1px solid rgba(0,255,136,0.1); }
+        .glass-hover:hover { border-color: rgba(0,255,136,0.3); box-shadow: 0 0 20px rgba(0,255,136,0.1); }
+        .gradient-text { background: linear-gradient(135deg, #00ff88, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .neon-border { border: 1px solid rgba(0,255,136,0.2); transition: all 0.3s; }
+        .neon-border:hover { border-color: rgba(0,255,136,0.6); box-shadow: 0 0 15px rgba(0,255,136,0.2); }
+        .tab-active { background: rgba(0,255,136,0.15); border-color: #00ff88; color: #00ff88; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .status-online { background: #00ff88; box-shadow: 0 0 8px #00ff88; }
+        .status-offline { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+        .status-starting { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; animation: pulse 1s infinite; }
+        .progress-bar { height: 4px; border-radius: 2px; background: #2a2a3e; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+        .modal-overlay { background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); }
+        .chat-bubble { max-width: 80%; padding: 10px 16px; border-radius: 16px; font-size: 14px; line-height: 1.5; }
+        .chat-ai { background: rgba(0,255,136,0.1); border: 1px solid rgba(0,255,136,0.2); border-bottom-left-radius: 4px; }
+        .chat-user { background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.3); border-bottom-right-radius: 4px; margin-left: auto; }
+        .server-card { transition: all 0.3s ease; }
+        .server-card:hover { transform: translateY(-2px); }
+        .mod-item { transition: all 0.2s; }
+        .mod-item:hover { background: rgba(0,255,136,0.1); }
+        .typing-indicator span { animation: blink 1.4s infinite; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #00ff88; margin: 0 2px; }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink { 0%,60%,100% { opacity: 0.3; } 30% { opacity: 1; } }
+        .particle { position: absolute; width: 2px; height: 2px; background: #00ff88; border-radius: 50%; pointer-events: none; }
+        .bg-grid { background-image: linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px); background-size: 40px 40px; }
+        .btn-primary { background: linear-gradient(135deg, #00ff88, #00cc6a); color: #0a0a12; font-weight: 600; transition: all 0.3s; }
+        .btn-primary:hover { box-shadow: 0 0 20px rgba(0,255,136,0.4); transform: translateY(-1px); }
+        .btn-secondary { background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.3); color: #a855f7; font-weight: 600; transition: all 0.3s; }
+        .btn-secondary:hover { background: rgba(168,85,247,0.25); box-shadow: 0 0 20px rgba(168,85,247,0.2); }
+        .input-dark { background: rgba(26,26,46,0.8); border: 1px solid rgba(255,255,255,0.1); color: #e0e0e0; transition: all 0.3s; }
+        .input-dark:focus { border-color: #00ff88; box-shadow: 0 0 10px rgba(0,255,136,0.15); outline: none; }
+        .sidebar-item { transition: all 0.2s; border-left: 2px solid transparent; }
+        .sidebar-item:hover { background: rgba(0,255,136,0.05); border-left-color: #00ff88; }
+        .sidebar-item.active { background: rgba(0,255,136,0.1); border-left-color: #00ff88; color: #00ff88; }
+        .chart-bar { transition: height 1s ease; }
+        .notification-badge { position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; background: #ef4444; border-radius: 50%; font-size: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; }
+    </style>
+</head>
+<body class="bg-grid min-h-screen">
+
+    <!-- Particles Container -->
+    <div id="particles" class="fixed inset-0 pointer-events-none z-0"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed left-0 top-0 h-full w-64 bg-mc-panel border-r border-white/5 z-50 transition-transform duration-300 flex flex-col">
+        <div class="p-5 border-b border-white/5">
+            <div class="flex items-center gap-3">
+                <svg class="w-10 h-10 rounded-lg" viewBox="0 0 40 40" fill="none">
+                    <rect width="40" height="40" rx="8" fill="#1a1a2e"/>
+                    <rect x="8" y="12" width="6" height="6" fill="#00ff88" rx="1"/>
+                    <rect x="16" y="12" width="6" height="6" fill="#a855f7" rx="1"/>
+                    <rect x="26" y="12" width="6" height="6" fill="#00ff88" rx="1"/>
+                    <rect x="8" y="20" width="6" height="6" fill="#a855f7" rx="1"/>
+                    <rect x="16" y="20" width="6" height="6" fill="#00ff88" rx="1"/>
+                    <rect x="26" y="20" width="6" height="6" fill="#a855f7" rx="1"/>
+                    <rect x="8" y="28" width="6" height="6" fill="#00ff88" rx="1"/>
+                    <rect x="16" y="28" width="6" height="6" fill="#00ff88" rx="1"/>
+                    <rect x="26" y="28" width="6" height="6" fill="#00ff88" rx="1"/>
+                </svg>
+                <div>
+                    <h1 class="text-lg font-bold gradient-text">AI CraftHost</h1>
+                    <p class="text-xs text-gray-500">Умный хостинг</p>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 py-4 overflow-y-auto">
+            <p class="px-5 text-xs text-gray-600 uppercase tracking-wider mb-2">Главное</p>
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="sidebar-item active w-full flex items-center gap-3 px-5 py-3 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                Дашборд
+            </button>
+            <button onclick="switchTab('servers')" id="nav-servers" class="sidebar-item w-full flex items-center gap-3 px-5 py-3 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/></svg>
+                Серверы
+                <span id="server-count-badge" class="ml-auto bg-mc-accent/20 text-mc-accent text-xs px-2 py-0.5 rounded-full">4</span>
+            </button>
+            <button onclick="switchTab('ai-modpacks')" id="nav-ai-modpacks" class="sidebar-item w-full flex items-center gap-3 px-5 py-3 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                AI Модпаки
+            </button>
+            <button onclick="switchTab('ai-assistant')" id="nav-ai-assistant" class="sidebar-item w-full flex items-center gap-3 px-5 py-3 text-sm relative">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                AI Помощник
+                <span class="notification-badge">3</span>
+            </button>
+
+            <p class="px-5 text-xs text-gray-600 uppercase tracking-wider mb-2 mt-6">Аналитика</p>
+            <button onclick="switchTab('analytics')" id="nav-analytics" class="sidebar-item w-full flex items-center gap-3 px-5 py-3 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                Аналитика
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="sidebar-item w-full flex items-center gap-3 px-5 py-3 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                Настройки
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-white/5">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-mc-accent to-mc-purple flex items-center justify-center text-sm font-bold text-mc-dark">П</div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium truncate">PlayerAdmin</p>
+                    <p class="text-xs text-gray-500">Pro план</p>
+                </div>
+                <button class="text-gray-500 hover:text-white transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <button id="mobile-menu-btn" onclick="toggleSidebar()" class="fixed top-4 left-4 z-50 md:hidden bg-mc-panel border border-white/10 p-2 rounded-lg">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+
+    <main class="ml-64 min-h-screen transition-all duration-300" id="main-content">
+        <header class="sticky top-0 z-40 glass border-b border-white/5 px-6 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <h2 id="page-title" class="text-lg font-semibold">Дашборд</h2>
+                <span class="text-xs text-gray-500 bg-white/5 px-2 py-1 rounded">v2.5.0</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="hidden sm:flex items-center gap-2 text-xs text-gray-400">
+                    <span class="status-dot status-online"></span>
+                    <span>Все системы работают</span>
+                </div>
+                <button class="relative p-2 text-gray-400 hover:text-white transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                    <span class="notification-badge">5</span>
+                </button>
+                <button onclick="openCreateServerModal()" class="btn-primary px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Создать сервер
+                </button>
+            </div>
+        </header>
+
+        <!-- Tab: Dashboard -->
+        <div id="tab-dashboard" class="tab-content p-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="glass glass-hover rounded-xl p-5 animate-slide-up" style="animation-delay:0.1s">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-gray-400 text-sm">Активных серверов</span>
+                        <div class="w-8 h-8 rounded-lg bg-mc-accent/10 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-mc-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="stat-servers">4</p>
+                    <p class="text-xs text-mc-accent mt-1">+1 за неделю</p>
+                </div>
+                <div class="glass glass-hover rounded-xl p-5 animate-slide-up" style="animation-delay:0.2s">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-gray-400 text-sm">Онлайн игроков</span>
+                        <div class="w-8 h-8 rounded-lg bg-mc-purple/10 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-mc-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="stat-players">127</p>
+                    <p class="text-xs text-mc-accent mt-1">↑ 23% за сегодня</p>
+                </div>
+                <div class="glass glass-hover rounded-xl p-5 animate-slide-up" style="animation-delay:0.3s">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-gray-400 text-sm">AI генераций</span>
+                        <div class="w-8 h-8 rounded-lg bg-mc-warn/10 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-mc-warn" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold" id="stat-ai">2,847</p>
+                    <p class="text-xs text-mc-warn mt-1">модпаков создано</p>
+                </div>
+                <div class="glass glass-hover rounded-xl p-5 animate-slide-up" style="animation-delay:0.4s">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-gray-400 text-sm">Аптайм</span>
+                        <div class="w-8 h-8 rounded-lg bg-green-500/10 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                    </div>
+                    <p class="text-2xl font-bold">99.9%</p>
+                    <p class="text-xs text-green-400 mt-1">за 30 дней</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <div class="glass glass-hover rounded-xl p-6 animate-slide-up col-span-2" style="animation-delay:0.5s">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-semibold flex items-center gap-2">
+                            <svg class="w-8 h-8 rounded-lg bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad)"><defs><linearGradient id="ai-grad" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
+                            <span class="gradient-text">AI Система Управления</span>
+                        </h3>
+                        <span class="flex items-center gap-2 text-xs text-mc-accent">
+                            <span class="status-dot status-online"></span>
+                            Активна
+                        </span>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-400">Оптимизация серверов</span>
+                            <span class="text-mc-accent">Выполняется</span>
+                        </div>
+                        <div class="progress-bar"><div class="progress-fill bg-mc-accent" id="ai-progress-1" style="width: 73%"></div></div>
+
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-400">Анализ модов на совместимость</span>
+                            <span class="text-mc-accent">Готово</span>
+                        </div>
+                        <div class="progress-bar"><div class="progress-fill bg-mc-accent" style="width: 100%"></div></div>
+
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-400">Генерация новых сборок</span>
+                            <span class="text-mc-warn">Ожидание</span>
+                        </div>
+                        <div class="progress-bar"><div class="progress-fill bg-mc-warn" id="ai-progress-2" style="width: 15%"></div></div>
+
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="text-gray-400">Балансировка нагрузки</span>
+                            <span class="text-mc-accent">Стабильно</span>
+                        </div>
+                        <div class="progress-bar"><div class="progress-fill bg-green-400" style="width: 100%"></div></div>
+                    </div>
+                </div>
+
+                <div class="glass glass-hover rounded-xl p-6 animate-slide-up" style="animation-delay:0.6s">
+                    <h3 class="font-semibold mb-4">Быстрые действия</h3>
+                    <div class="space-y-3">
+                        <button onclick="openCreateServerModal()" class="w-full flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 transition-all text-left">
+                            <div class="w-10 h-10 rounded-lg bg-mc-accent/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-mc-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium">Создать сервер</p>
+                                <p class="text-xs text-gray-500">С AI-конфигурацией</p>
+                            </div>
+                        </button>
+                        <button onclick="openModpackModal()" class="w-full flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 transition-all text-left">
+                            <div class="w-10 h-10 rounded-lg bg-mc-purple/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-mc-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium">AI Модпак</p>
+                                <p class="text-xs text-gray-500">Сгенерировать сборку</p>
+                            </div>
+                        </button>
+                        <button onclick="switchTab('ai-assistant')" class="w-full flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 transition-all text-left">
+                            <div class="w-10 h-10 rounded-lg bg-mc-warn/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-mc-warn" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium">AI Помощник</p>
+                                <p class="text-xs text-gray-500">Задать вопрос</p>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass glass-hover rounded-xl p-6 animate-slide-up" style="animation-delay:0.7s">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-semibold">Последние серверы</h3>
+                        <button onclick="switchTab('servers')" class="text-xs text-mc-accent hover:underline">Все серверы →</button>
+                    </div>
+                    <div class="space-y-3" id="dashboard-servers"></div>
+                </div>
+
+                <div class="glass glass-hover rounded-xl p-6 animate-slide-up" style="animation-delay:0.8s">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-semibold">Активность AI</h3>
+                        <span class="text-xs text-gray-500">Сегодня</span>
+                    </div>
+                    <div class="space-y-3" id="ai-activity-log">
+                        <div class="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+                            <div class="w-8 h-8 rounded-full bg-mc-accent/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <svg class="w-4 h-4 text-mc-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            </div>
+                            <div>
+                                <p class="text-sm">AI оптимизировал <span class="text-mc-accent">SurvivalCraft</span></p>
+                                <p class="text-xs text-gray-500">TPS улучшен с 18.4 до 19.9</p>
+                                <p class="text-xs text-gray-600 mt-1">10 мин назад</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+                            <div class="w-8 h-8 rounded-full bg-mc-purple/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <svg class="w-4 h-4 text-mc-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                            </div>
+                            <div>
+                                <p class="text-sm">Создан новый модпак <span class="text-mc-purple">TechMagic v2.1</span></p>
+                                <p class="text-xs text-gray-500">156 модов, совместимость 99.7%</p>
+                                <p class="text-xs text-gray-600 mt-1">25 мин назад</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3 p-3 rounded-lg bg-white/5">
+                            <div class="w-8 h-8 rounded-full bg-mc-warn/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                <svg class="w-4 h-4 text-mc-warn" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                            </div>
+                            <div>
+                                <p class="text-sm">Обнаружен конфликт на <span class="text-mc-warn">CreativeWorld</span></p>
+                                <p class="text-xs text-gray-500">AI автоматически исправил 2 мода</p>
+                                <p class="text-xs text-gray-600 mt-1">1 час назад</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Servers -->
+        <div id="tab-servers" class="tab-content p-6 hidden">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h3 class="text-lg font-semibold">Управление серверами</h3>
+                    <p class="text-sm text-gray-500">AI автоматически управляет и оптимизирует каждый сервер</p>
+                </div>
+                <button onclick="openCreateServerModal()" class="btn-primary px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    Новый сервер
+                </button>
+            </div>
+
+            <div class="flex flex-wrap gap-3 mb-6">
+                <button onclick="filterServers('all')" class="filter-btn tab-active px-4 py-2 rounded-lg text-sm border border-white/10" data-filter="all">Все (4)</button>
+                <button onclick="filterServers('online')" class="filter-btn px-4 py-2 rounded-lg text-sm border border-white/10 text-gray-400" data-filter="online">Онлайн (3)</button>
+                <button onclick="filterServers('offline')" class="filter-btn px-4 py-2 rounded-lg text-sm border border-white/10 text-gray-400" data-filter="offline">Оффлайн (1)</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" id="server-grid"></div>
+        </div>
+
+        <!-- Tab: AI Modpacks -->
+        <div id="tab-ai-modpacks" class="tab-content p-6 hidden">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h3 class="text-lg font-semibold gradient-text">AI Генератор Модпаков</h3>
+                    <p class="text-sm text-gray-500">ИИ создаёт сбалансированные сборки модов с автоматической проверкой совместимости</p>
+                </div>
+                <button onclick="openModpackModal()" class="btn-primary px-4 py-2 rounded-lg text-sm flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    Создать модпак
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+                <button onclick="filterModpacks('all')" class="modpack-cat-btn tab-active p-3 rounded-xl border border-white/10 text-center text-sm" data-cat="all">
+                    <div class="text-2xl mb-1">🎮</div>
+                    <span>Все</span>
+                </button>
+                <button onclick="filterModpacks('tech')" class="modpack-cat-btn p-3 rounded-xl border border-white/10 text-center text-sm text-gray-400" data-cat="tech">
+                    <div class="text-2xl mb-1">⚙️</div>
+                    <span>Техника</span>
+                </button>
+                <button onclick="filterModpacks('magic')" class="modpack-cat-btn p-3 rounded-xl border border-white/10 text-center text-sm text-gray-400" data-cat="magic">
+                    <div class="text-2xl mb-1">🔮</div>
+                    <span>Магия</span>
+                </button>
+                <button onclick="filterModpacks('adventure')" class="modpack-cat-btn p-3 rounded-xl border border-white/10 text-center text-sm text-gray-400" data-cat="adventure">
+                    <div class="text-2xl mb-1">⚔️</div>
+                    <span>Приключения</span>
+                </button>
+                <button onclick="filterModpacks('vanilla')" class="modpack-cat-btn p-3 rounded-xl border border-white/10 text-center text-sm text-gray-400" data-cat="vanilla">
+                    <div class="text-2xl mb-1">🏠</div>
+                    <span>Ваниль+</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="modpack-grid"></div>
+        </div>
+
+        <!-- Tab: AI Assistant -->
+        <div id="tab-ai-assistant" class="tab-content p-6 hidden">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex items-center gap-3 mb-6">
+                    <svg class="w-12 h-12 rounded-xl bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-2" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad2)"><defs><linearGradient id="ai-grad2" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z"/></svg>
+                    <div>
+                        <h3 class="text-lg font-semibold gradient-text">AI Помощник</h3>
+                        <p class="text-sm text-gray-500">Задайте любой вопрос о серверах, модах или настройках</p>
+                    </div>
+                </div>
+
+                <div class="glass rounded-2xl overflow-hidden" style="height: calc(100vh - 220px); display: flex; flex-direction: column;">
+                    <div class="flex-1 overflow-y-auto p-4 space-y-4" id="chat-messages">
+                        <div class="flex items-start gap-3">
+                            <svg class="w-8 h-8 rounded-lg flex-shrink-0 bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad3)"><defs><linearGradient id="ai-grad3" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                            <div class="chat-bubble chat-ai">
+                                Привет! Я AI-ассистент CraftHost. Я могу помочь тебе с:<br><br>
+                                🖥️ <b>Управлением серверами</b> — запуск, остановка, настройка<br>
+                                📦 <b>Созданием модпаков</b> — AI-генерация с проверкой совместимости<br>
+                                🔧 <b>Оптимизацией</b> — автоматическая настройка производительности<br>
+                                 <b>Ответами на вопросы</b> — о модах, плагинах, конфигурации<br><br>
+                                Чем могу помочь?
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="px-4 py-2 border-t border-white/5 flex flex-wrap gap-2">
+                        <button onclick="sendQuickMessage('Как оптимизировать TPS сервера?')" class="px-3 py-1.5 rounded-full bg-white/5 text-xs text-gray-400 hover:bg-white/10 hover:text-white transition-colors">📊 Оптимизация TPS</button>
+                        <button onclick="sendQuickMessage('Создай модпак для выживания')" class="px-3 py-1.5 rounded-full bg-white/5 text-xs text-gray-400 hover:bg-white/10 hover:text-white transition-colors">📦 Модпак для выживания</button>
+                        <button onclick="sendQuickMessage('Какие плагины для сервера лучше?')" class="px-3 py-1.5 rounded-full bg-white/5 text-xs text-gray-400 hover:bg-white/10 hover:text-white transition-colors">🔌 Лучшие плагины</button>
+                        <button onclick="sendQuickMessage('Почему лагает сервер?')" class="px-3 py-1.5 rounded-full bg-white/5 text-xs text-gray-400 hover:bg-white/10 hover:text-white transition-colors">🐛 Диагностика лагов</button>
+                    </div>
+
+                    <div class="p-4 border-t border-white/5">
+                        <div class="flex gap-3">
+                            <input type="text" id="chat-input" placeholder="Введите сообщение..." class="flex-1 input-dark rounded-xl px-4 py-3 text-sm" onkeydown="if(event.key==='Enter')sendMessage()">
+                            <button onclick="sendMessage()" class="btn-primary px-6 py-3 rounded-xl flex items-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                Отправить
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Analytics -->
+        <div id="tab-analytics" class="tab-content p-6 hidden">
+            <h3 class="text-lg font-semibold mb-6">Аналитика и мониторинг</h3>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">TPS серверов (24ч)</h4>
+                    <div class="h-48 flex items-end gap-2" id="tps-chart"></div>
+                    <div class="flex justify-between mt-2 text-xs text-gray-500">
+                        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+                    </div>
+                </div>
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">Онлайн игроков (24ч)</h4>
+                    <div class="h-48 flex items-end gap-2" id="players-chart"></div>
+                    <div class="flex justify-between mt-2 text-xs text-gray-500">
+                        <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass glass-hover rounded-xl p-6 mb-6">
+                <h4 class="font-semibold mb-4">Использование ресурсов</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-400">CPU</span>
+                            <span class="text-mc-accent" id="cpu-val">45%</span>
+                        </div>
+                        <div class="progress-bar h-2"><div class="progress-fill bg-mc-accent" id="cpu-bar" style="width:45%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-400">RAM</span>
+                            <span class="text-mc-purple" id="ram-val">72%</span>
+                        </div>
+                        <div class="progress-bar h-2"><div class="progress-fill bg-mc-purple" id="ram-bar" style="width:72%"></div></div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-2">
+                            <span class="text-gray-400">Диск SSD</span>
+                            <span class="text-mc-warn" id="disk-val">34%</span>
+                        </div>
+                        <div class="progress-bar h-2"><div class="progress-fill bg-mc-warn" id="disk-bar" style="width:34%"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">Сетевая статистика</h4>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm text-gray-400">Входящий трафик</span>
+                            <span class="text-sm font-mono text-mc-accent" id="traffic-in">24.5 MB/s</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm text-gray-400">Исходящий трафик</span>
+                            <span class="text-sm font-mono text-mc-purple" id="traffic-out">18.2 MB/s</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm text-gray-400">Пинг (средний)</span>
+                            <span class="text-sm font-mono text-green-400">23 ms</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm text-gray-400">Пакетов в секунду</span>
+                            <span class="text-sm font-mono text-mc-warn">1,247</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">AI Оптимизации</h4>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-3 p-3 rounded-lg bg-white/5">
+                            <span class="text-mc-accent text-lg">✓</span>
+                            <div>
+                                <p class="text-sm">Авто-рестарт сервера при падении TPS</p>
+                                <p class="text-xs text-gray-500">Выполнено 3 раза за неделю</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 rounded-lg bg-white/5">
+                            <span class="text-mc-accent text-lg">✓</span>
+                            <div>
+                                <p class="text-sm">Очистка мусора и оптимизация мира</p>
+                                <p class="text-xs text-gray-500">12 сессий выполнено</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 rounded-lg bg-white/5">
+                            <span class="text-mc-accent text-lg">✓</span>
+                            <div>
+                                <p class="text-sm">Балансировка нагрузки между серверами</p>
+                                <p class="text-xs text-gray-500">Активна постоянно</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Settings -->
+        <div id="tab-settings" class="tab-content p-6 hidden">
+            <h3 class="text-lg font-semibold mb-6">Настройки</h3>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4 flex items-center gap-2">
+                        <svg class="w-6 h-6 rounded bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad4)"><defs><linearGradient id="ai-grad4" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                        Настройки AI
+                    </h4>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">Автоматическая оптимизация</p>
+                                <p class="text-xs text-gray-500">AI автоматически настраивает параметры сервера</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer" id="setting-auto-optimize">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">AI защита от крашей</p>
+                                <p class="text-xs text-gray-500">Предотвращение падения сервера при нагрузке</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">Авто-обновление модов</p>
+                                <p class="text-xs text-gray-500">AI проверяет и обновляет моды автоматически</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">Режим обучения AI</p>
+                                <p class="text-xs text-gray-500">AI учится на ваших предпочтениях</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">Параметры серверов по умолчанию</h4>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Выделение RAM (GB)</label>
+                            <select class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                                <option>2 GB</option>
+                                <option>4 GB</option>
+                                <option selected>8 GB</option>
+                                <option>16 GB</option>
+                                <option>32 GB</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Версия Minecraft</label>
+                            <select class="input-dark w-full rounded-lg px-4 py-2.5 text-sm" id="default-version">
+                                <option value="1.21.11">1.21.11 (NeoForge)</option>
+                                <option value="1.21.4">1.21.4 (NeoForge)</option>
+                                <option value="1.21.1" selected>1.21.1 (NeoForge)</option>
+                                <option value="1.20.4-forge">1.20.4 (Forge)</option>
+                                <option value="1.20.4-fabric">1.20.4 (Fabric)</option>
+                                <option value="1.20.1">1.20.1 (Forge)</option>
+                                <option value="1.16.5">1.16.5 (Forge)</option>
+                                <option value="1.12.2">1.12.2 (Forge)</option>
+                                <option value="1.10.2">1.10.2 (Forge)</option>
+                                <option value="1.7.10">1.7.10 (Forge)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Ядро сервера</label>
+                            <select class="input-dark w-full rounded-lg px-4 py-2.5 text-sm" id="default-core">
+                                <option selected>Paper (рекомендуется)</option>
+                                <option>Purpur</option>
+                                <option>Spigot</option>
+                                <option>Vanilla</option>
+                                <option>Fabric</option>
+                                <option>Forge</option>
+                                <option value="neoforge">NeoForge</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Максимум игроков</label>
+                            <input type="number" value="100" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">Уведомления</h4>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">Падение сервера</p>
+                                <p class="text-xs text-gray-500">Уведомлять при краше сервера</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">Высокая нагрузка</p>
+                                <p class="text-xs text-gray-500">При CPU > 90% или RAM > 85%</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">AI рекомендации</p>
+                                <p class="text-xs text-gray-500">Советы по оптимизации от AI</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass glass-hover rounded-xl p-6">
+                    <h4 class="font-semibold mb-4">Резервное копирование</h4>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm font-medium">Авто-бэкапы</p>
+                                <p class="text-xs text-gray-500">Создавать бэкапы автоматически</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" checked class="sr-only peer">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-mc-accent"></div>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Интервал бэкапов</label>
+                            <select class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                                <option>Каждые 6 часов</option>
+                                <option selected>Каждые 12 часов</option>
+                                <option>Каждые 24 часа</option>
+                                <option>Перед каждым рестартом</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Хранить бэкапы</label>
+                            <select class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                                <option>5 последних</option>
+                                <option selected>10 последних</option>
+                                <option>30 последних</option>
+                                <option>Все</option>
+                            </select>
+                        </div>
+                        <button class="btn-secondary w-full py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                            Создать бэкап сейчас
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button class="px-6 py-2.5 rounded-lg border border-white/10 text-sm text-gray-400 hover:text-white transition-colors">Сбросить</button>
+                <button class="btn-primary px-6 py-2.5 rounded-lg text-sm" onclick="showToast('Настройки сохранены!')">Сохранить</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Create Server Modal -->
+    <div id="create-server-modal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeCreateServerModal()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="glass rounded-2xl w-full max-w-lg animate-slide-up p-6 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-lg font-semibold gradient-text">Создание сервера с AI</h3>
+                    <button onclick="closeCreateServerModal()" class="text-gray-500 hover:text-white transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Название сервера</label>
+                        <input type="text" id="new-server-name" placeholder="Мой сервер" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Тип сервера</label>
+                        <select id="new-server-type" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm" onchange="updateServerTypeOptions()">
+                            <option value="survival">Выживание</option>
+                            <option value="creative">Творчество</option>
+                            <option value="minigames">Мини-игры</option>
+                            <option value="rpg">RPG</option>
+                            <option value="modded">Модпаковый</option>
+                            <option value="vanilla">Ванильный</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Версия</label>
+                            <select id="new-server-version" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm" onchange="updateVersionCoreCompatibility()">
+                                <option value="1.21.11">1.21.11</option>
+                                <option value="1.21.4">1.21.4</option>
+                                <option value="1.21.1" selected>1.21.1</option>
+                                <option value="1.20.4">1.20.4</option>
+                                <option value="1.20.1">1.20.1</option>
+                                <option value="1.19.4">1.19.4</option>
+                                <option value="1.16.5">1.16.5</option>
+                                <option value="1.12.2">1.12.2</option>
+                                <option value="1.10.2">1.10.2</option>
+                                <option value="1.7.10">1.7.10</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm text-gray-400 mb-1 block">Ядро</label>
+                            <select id="new-server-core" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                                <option value="paper" selected>Paper</option>
+                                <option value="purpur">Purpur</option>
+                                <option value="spigot">Spigot</option>
+                                <option value="vanilla">Vanilla</option>
+                                <option value="fabric">Fabric</option>
+                                <option value="forge">Forge</option>
+                                <option value="neoforge">NeoForge</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">RAM (GB)</label>
+                        <input type="range" min="2" max="32" value="8" class="w-full accent-green-400" id="new-server-ram" oninput="document.getElementById('ram-display').textContent=this.value+' GB'">
+                        <div class="flex justify-between text-xs text-gray-500 mt-1">
+                            <span>2 GB</span>
+                            <span id="ram-display" class="text-mc-accent font-medium">8 GB</span>
+                            <span>32 GB</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Максимум игроков</label>
+                        <input type="number" value="50" min="1" max="1000" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm" id="new-server-players">
+                    </div>
+
+                    <div class="glass rounded-xl p-4 border border-mc-accent/20">
+                        <div class="flex items-center gap-2 mb-3">
+                            <svg class="w-6 h-6 rounded bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad5)"><defs><linearGradient id="ai-grad5" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                            <span class="text-sm font-medium text-mc-accent">AI Рекомендации</span>
+                        </div>
+                        <p id="ai-suggestion" class="text-xs text-gray-400 leading-relaxed">
+                            Для типа "Выживание" рекомендуется Paper 1.21.1 с 4-8GB RAM. AI автоматически подберёт оптимальные плагины для защиты и экономики.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-6">
+                    <button onclick="closeCreateServerModal()" class="flex-1 py-2.5 rounded-lg border border-white/10 text-sm text-gray-400 hover:text-white transition-colors">Отмена</button>
+                    <button onclick="createServer()" class="flex-1 btn-primary py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        Создать с AI
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modpack Modal -->
+    <div id="modpack-modal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeModpackModal()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="glass rounded-2xl w-full max-w-lg animate-slide-up p-6 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-lg font-semibold gradient-text">AI Генератор Модпаков</h3>
+                    <button onclick="closeModpackModal()" class="text-gray-500 hover:text-white transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Название модпака</label>
+                        <input type="text" id="modpack-name" placeholder="TechMagic Reborn" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Категория</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="selectModpackCategory('tech')" class="modpack-cat-option p-2 rounded-lg border border-white/10 text-center text-sm hover:border-mc-accent transition-colors" data-cat="tech">⚙️ Техника</button>
+                            <button onclick="selectModpackCategory('magic')" class="modpack-cat-option p-2 rounded-lg border border-white/10 text-center text-sm hover:border-mc-accent transition-colors" data-cat="magic">🔮 Магия</button>
+                            <button onclick="selectModpackCategory('adventure')" class="modpack-cat-option p-2 rounded-lg border border-white/10 text-center text-sm hover:border-mc-accent transition-colors" data-cat="adventure">⚔️ Приключения</button>
+                            <button onclick="selectModpackCategory('survival')" class="modpack-cat-option p-2 rounded-lg border border-white/10 text-center text-sm hover:border-mc-accent transition-colors" data-cat="survival">🏕️ Выживание</button>
+                            <button onclick="selectModpackCategory('building')" class="modpack-cat-option p-2 rounded-lg border border-white/10 text-center text-sm hover:border-mc-accent transition-colors" data-cat="building">🏗️ Строительство</button>
+                            <button onclick="selectModpackCategory('all')" class="modpack-cat-option tab-active p-2 rounded-lg border border-white/10 text-center text-sm" data-cat="all">🌐 Всё</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Версия Minecraft</label>
+                        <select id="modpack-version" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm">
+                            <option value="1.21.11-neoforge">1.21.11 (NeoForge)</option>
+                            <option value="1.21.4-neoforge">1.21.4 (NeoForge)</option>
+                            <option value="1.21.1-neoforge" selected>1.21.1 (NeoForge)</option>
+                            <option value="1.21.1-fabric">1.21.1 (Fabric)</option>
+                            <option value="1.20.4-forge">1.20.4 (Forge)</option>
+                            <option value="1.20.4-fabric">1.20.4 (Fabric)</option>
+                            <option value="1.20.1-forge">1.20.1 (Forge)</option>
+                            <option value="1.16.5-forge">1.16.5 (Forge)</option>
+                            <option value="1.12.2-forge">1.12.2 (Forge)</option>
+                            <option value="1.10.2-forge">1.10.2 (Forge)</option>
+                            <option value="1.7.10-forge">1.7.10 (Forge)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Количество модов</label>
+                        <input type="range" min="10" max="500" value="150" class="w-full accent-mc-purple" id="modpack-modcount" oninput="document.getElementById('modcount-display').textContent=this.value+' модов'">
+                        <div class="flex justify-between text-xs text-gray-500 mt-1">
+                            <span>10</span>
+                            <span id="modcount-display" class="text-mc-purple font-medium">150 модов</span>
+                            <span>500</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-400 mb-1 block">Описание (AI учтёт)</label>
+                        <textarea id="modpack-desc" rows="3" placeholder="Опишите желаемый модпак: 'Технологии + магия, хардкорное выживание с квестами'" class="input-dark w-full rounded-lg px-4 py-2.5 text-sm resize-none"></textarea>
+                    </div>
+
+                    <div id="modpack-ai-status" class="hidden">
+                        <div class="glass rounded-xl p-4 border border-mc-accent/20">
+                            <div class="flex items-center gap-2 mb-3">
+                                <div class="w-6 h-6 rounded-full bg-mc-accent/20 flex items-center justify-center">
+                                    <div class="w-3 h-3 border-2 border-mc-accent border-t-transparent rounded-full animate-spin"></div>
+                                </div>
+                                <span class="text-sm font-medium text-mc-accent" id="modpack-ai-status-text">AI анализирует совместимость модов...</span>
+                            </div>
+                            <div class="progress-bar"><div class="progress-fill bg-mc-accent" id="modpack-ai-progress" style="width: 0%"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-6">
+                    <button onclick="closeModpackModal()" class="flex-1 py-2.5 rounded-lg border border-white/10 text-sm text-gray-400 hover:text-white transition-colors">Отмена</button>
+                    <button onclick="generateModpack()" class="flex-1 btn-primary py-2.5 rounded-lg text-sm flex items-center justify-center gap-2" id="modpack-generate-btn">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                        Сгенерировать с AI
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Server Detail Modal -->
+    <div id="server-detail-modal" class="fixed inset-0 z-50 hidden">
+        <div class="modal-overlay absolute inset-0" onclick="closeServerDetail()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4">
+            <div class="glass rounded-2xl w-full max-w-2xl animate-slide-up p-6 max-h-[90vh] overflow-y-auto" id="server-detail-content">
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 space-y-2"></div>
+
+    <script>
+        const servers = [
+            { id: 1, name: 'SurvivalCraft', type: 'survival', status: 'online', version: '1.21.1', core: 'NeoForge', ram: 8, players: 47, maxPlayers: 100, tps: 19.8, uptime: '14д 6ч', mods: 23, aiOptimized: true },
+            { id: 2, name: 'TechWorld', type: 'modded', status: 'online', version: '1.20.4', core: 'Forge', ram: 16, players: 32, maxPlayers: 50, tps: 18.5, uptime: '7д 12ч', mods: 156, aiOptimized: true },
+            { id: 3, name: 'CreativeBuild', type: 'creative', status: 'online', version: '1.21.4', core: 'Purpur', ram: 4, players: 15, maxPlayers: 40, tps: 20.0, uptime: '3д 2ч', mods: 8, aiOptimized: false },
+            { id: 4, name: 'HardcoreRPG', type: 'rpg', status: 'offline', version: '1.12.2', core: 'Forge', ram: 12, players: 0, maxPlayers: 60, tps: 0, uptime: '0д 0ч', mods: 89, aiOptimized: true },
+        ];
+
+        const modpacks = [
+            { id: 1, name: 'TechMagic Reborn', category: 'all', version: '1.21.1', modCount: 156, description: 'Технологии + магия. Полный набор индустриальных и магических модов.', compatibility: 99.7, rating: 4.8, downloads: 12450, aiGenerated: true },
+            { id: 2, name: 'Survival Plus', category: 'survival', version: '1.20.4', modCount: 45, description: 'Улучшенное ванильное выживание с минимальными модами.', compatibility: 99.9, rating: 4.9, downloads: 8920, aiGenerated: true },
+            { id: 3, name: 'SkyBlock Universe', category: 'adventure', version: '1.21.1', modCount: 78, description: 'Скайблок с квестами, экономикой и PvP аренами.', compatibility: 98.5, rating: 4.6, downloads: 6730, aiGenerated: true },
+            { id: 4, name: 'Pixelmon Legends', category: 'adventure', version: '1.16.5', modCount: 12, description: 'Покемоны в Minecraft с уникальными боссами.', compatibility: 99.2, rating: 4.7, downloads: 15600, aiGenerated: false },
+            { id: 5, name: 'Factory Empire', category: 'tech', version: '1.12.2', modCount: 92, description: 'Индустриальные моды, Mekanism, AE2, Thermal Series.', compatibility: 99.1, rating: 4.5, downloads: 9870, aiGenerated: true },
+            { id: 6, name: 'Wizard Academy', category: 'magic', version: '1.20.4', modCount: 67, description: 'Тотальная магия: Thaumcraft, Botania, Ars Nouveau.', compatibility: 98.8, rating: 4.7, downloads: 7450, aiGenerated: true },
+        ];
+
+        const aiResponses = {
+            'Как оптимизировать TPS сервера?': '📊 <b>Оптимизация TPS:</b><br><br>1. <b>Настройки Paper:</b> Уменьшите view-distance до 6-8<br>2. <b>Спавн мобов:</b> Установите max-entity-collisions=4<br>3. <b>Чанки:</b> Включите async-chunk-loading<br>4. <b>Моды:</b> Отключите ненужные анимации частиц<br>5. <b>AI оптимизация:</b> Я уже настроил 3 ваших сервера — TPS вырос в среднем на 2.3<br><br>🔧 Хотите, чтобы я применил эти настройки ко всем серверам?',
+            'Создай модпак для выживания': '🔮 <b>AI предлагает модпак "Survival Enhanced":</b><br><br>📦 <b>Моды (42 шт.):</b><br>• JourneyMap — навигация<br>• JEI — рецепты крафта<br>• Create — механизмы<br>• Farmer\'s Delight — фермерство<br>• Alex\'s Mobs — существа<br>• Tinkers\' Construct — инструменты<br>• ...и ещё 36 модов<br><br>✅ <b>Совместимость:</b> 99.9%<br>🎯 <b>Версия:</b> 1.21.1 NeoForge<br>💾 <b>Размер:</b> ~850 MB<br><br>Хотите создать этот модпак?',
+            'Какие плагины для сервера лучше?': '🔌 <b>Лучшие плагины для Paper сервера:</b><br><br>⚡ <b>Производительность:</b><br>• Spark — профилирование<br>• ClearLag — очистка энтити<br>• Chunky — предзагрузка чанков<br><br>🛡️ <b>Безопасность:</b><br>• CoreProtect — логирование<br>• GriefPrevention — защита территории<br>• AntiCheat — защита от читов<br><br>🎮 <b>Игровые:</b><br>• LuckPerms — права<br>• EssentialsX — основные команды<br>• Vault — экономика<br>• WorldEdit — редактирование мира<br><br>AI может автоматически установить и настроить эти плагины!',
+            'Почему лагает сервер?': '🔍 <b>Диагностика лагов:</b><br><br>📈 <b>Текущее состояние:</b><br>• TPS: 18.5 (норма: 20)<br>• RAM: 72% использовано<br>• CPU: 45%<br>• Онлайн: 127 игроков<br><br>🔎 <b>Найдены проблемы:</b><br>1. TechWorld — высокий тик на редстоуне (12ms)<br>2. SurvivalCraft — слишком много мобов (234 энтити)<br>3. Общие — фрагментация чанков<br><br>✅ <b>AI решения:</b><br>• Оптимизация редстоун-цепей<br>• Лимит спавна мобов по зонам<br>• Авто-очистка мусора<br><br>Хотите применить исправления?',
+            'NeoForge': '🔧 <b>NeoForge — новая эра моддинга:</b><br><br>NeoForge — это форк Forge, созданный сообществом после разрыва с Minecraft Forge. Доступен для версий <b>1.20.2+</b>.<br><br>📌 <b>Поддерживаемые версии:</b><br>• 1.21.11 (latest)<br>• 1.21.4<br>• 1.21.1<br>• 1.20.4<br>• 1.20.2<br><br>✅ <b>Преимущества:</b><br>• Открытая разработка<br>• Быстрые обновления<br>• Совместимость с большинством Forge-модов<br>• Активное сообщество<br><br>Хотите создать сервер на NeoForge?',
+        };
+
+        const versionCoreMap = {
+            '1.21.11': ['NeoForge', 'Fabric'],
+            '1.21.4': ['NeoForge', 'Fabric', 'Paper', 'Purpur'],
+            '1.21.1': ['NeoForge', 'Fabric', 'Paper', 'Purpur', 'Vanilla'],
+            '1.20.4': ['NeoForge', 'Forge', 'Fabric', 'Paper', 'Purpur'],
+            '1.20.1': ['Forge', 'Fabric', 'Paper', 'Purpur'],
+            '1.19.4': ['Forge', 'Fabric', 'Paper'],
+            '1.16.5': ['Forge', 'Fabric', 'Paper', 'Spigot'],
+            '1.12.2': ['Forge', 'Paper', 'Spigot', 'Vanilla'],
+            '1.10.2': ['Forge', 'Paper', 'Spigot', 'Vanilla'],
+            '1.7.10': ['Forge', 'Cauldron', 'Spigot', 'Vanilla'],
+        };
+
+        const typeSuggestions = {
+            survival: 'Для "Выживание" рекомендуется Paper 1.21.1 с 4-8GB RAM. AI автоматически подберёт плагины для защиты и экономики.',
+            creative: 'Для "Творчества" подойдёт Purpur 1.21.4 с 4GB RAM. WorldEdit и FastAsyncWorldEdit обязательны.',
+            minigames: 'Для "Мини-игр" используйте Paper 1.21.1 с 8-16GB RAM. Необходимы плагины для арены и лобби.',
+            rpg: 'Для "RPG" рекомендуется Forge/NeoForge 1.12.2 или 1.16.5 с 12-16GB RAM. AI подберёт квестовые и RPG моды.',
+            modded: 'Для "Модпакового" сервера нужен Forge/NeoForge/Fabric 1.21.1 с 16-32GB RAM. AI проверит совместимость всех модов.',
+            vanilla: 'Для "Ванильного" сервера достаточно Paper 1.21.1 с 4GB RAM. Минимум плагинов для чистого опыта.'
+        };
+
+        let selectedModpackCategory = 'all';
+        let currentFilter = 'all';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderDashboardServers();
+            renderServers();
+            renderModpacks();
+            renderCharts();
+            updateAIProgress();
+            startRealTimeUpdates();
+            createParticles();
+        });
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + tabName)?.classList.add('active');
+
+            const titles = {
+                'dashboard': 'Дашборд',
+                'servers': 'Серверы',
+                'ai-modpacks': 'AI Модпаки',
+                'ai-assistant': 'AI Помощник',
+                'analytics': 'Аналитика',
+                'settings': 'Настройки'
+            };
+            document.getElementById('page-title').textContent = titles[tabName] || 'Дашборд';
+
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        }
+
+        function renderDashboardServers() {
+            const container = document.getElementById('dashboard-servers');
+            container.innerHTML = servers.slice(0, 3).map(s => `
+                <div class="flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer transition-all" onclick="openServerDetail(${s.id})">
+                    <span class="status-dot status-${s.status}"></span>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium truncate">${s.name}</p>
+                        <p class="text-xs text-gray-500">${s.core} • ${s.version} • ${s.players}/${s.maxPlayers}</p>
+                    </div>
+                    <span class="text-xs font-mono ${s.tps >= 19 ? 'text-mc-accent' : 'text-mc-warn'}">${s.tps} TPS</span>
+                </div>
+            `).join('');
+        }
+
+        function renderServers() {
+            const container = document.getElementById('server-grid');
+            const filtered = currentFilter === 'all' ? servers : servers.filter(s => s.status === currentFilter);
+
+            container.innerHTML = filtered.map(s => `
+                <div class="server-card glass glass-hover rounded-xl p-5 cursor-pointer" onclick="openServerDetail(${s.id})" data-status="${s.status}">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="status-dot status-${s.status}"></span>
+                            <span class="font-medium text-sm">${s.name}</span>
+                        </div>
+                        <div class="flex gap-1">
+                            <span class="text-xs bg-mc-purple/10 text-mc-purple px-2 py-0.5 rounded-full">${s.core}</span>
+                            ${s.aiOptimized ? '<span class="text-xs bg-mc-accent/10 text-mc-accent px-2 py-0.5 rounded-full">AI ⚡</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-xs mb-3">
+                        <div><span class="text-gray-500">Тип:</span> ${s.type}</div>
+                        <div><span class="text-gray-500">Версия:</span> ${s.version}</div>
+                        <div><span class="text-gray-500">Ядро:</span> ${s.core}</div>
+                        <div><span class="text-gray-500">RAM:</span> ${s.ram} GB</div>
+                        <div><span class="text-gray-500">Игроки:</span> ${s.players}/${s.maxPlayers}</div>
+                        <div><span class="text-gray-500">TPS:</span> <span class="${s.tps >= 19 ? 'text-mc-accent' : 'text-mc-warn'}">${s.tps}</span></div>
+                        <div><span class="text-gray-500">Моды:</span> ${s.mods}</div>
+                        <div><span class="text-gray-500">Аптайм:</span> ${s.uptime}</div>
+                    </div>
+                    <div class="flex gap-2 mt-3">
+                        ${s.status === 'online' ? `
+                            <button onclick="event.stopPropagation();stopServer(${s.id})" class="flex-1 py-1.5 rounded-lg bg-red-500/10 text-red-400 text-xs hover:bg-red-500/20 transition-colors">Стоп</button>
+                            <button onclick="event.stopPropagation();restartServer(${s.id})" class="flex-1 py-1.5 rounded-lg bg-mc-warn/10 text-mc-warn text-xs hover:bg-mc-warn/20 transition-colors">Рестарт</button>
+                        ` : `
+                            <button onclick="event.stopPropagation();startServer(${s.id})" class="flex-1 py-1.5 rounded-lg bg-mc-accent/10 text-mc-accent text-xs hover:bg-mc-accent/20 transition-colors">Старт</button>
+                        `}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterServers(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-gray-400');
+                if (btn.dataset.filter === filter) {
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-gray-400');
+                }
+            });
+            renderServers();
+        }
+
+        function renderModpacks() {
+            const container = document.getElementById('modpack-grid');
+            const filtered = selectedModpackCategory === 'all' ? modpacks : modpacks.filter(m => m.category === selectedModpackCategory || m.category === 'all');
+
+            container.innerHTML = filtered.map(m => `
+                <div class="glass glass-hover rounded-xl p-5 mod-item">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <h4 class="font-medium text-sm">${m.name}</h4>
+                            <p class="text-xs text-gray-500 mt-1">${m.description}</p>
+                        </div>
+                        ${m.aiGenerated ? '<span class="text-xs bg-mc-purple/10 text-mc-purple px-2 py-0.5 rounded-full flex-shrink-0">AI</span>' : ''}
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                        <div class="bg-white/5 rounded-lg p-2 text-center">
+                            <p class="text-gray-500">Модов</p>
+                            <p class="font-mono text-mc-accent">${m.modCount}</p>
+                        </div>
+                        <div class="bg-white/5 rounded-lg p-2 text-center">
+                            <p class="text-gray-500">Совместимость</p>
+                            <p class="font-mono ${m.compatibility >= 99 ? 'text-mc-accent' : 'text-mc-warn'}">${m.compatibility}%</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-3">
+                        <span>📌 ${m.version}</span>
+                        <span>⭐ ${m.rating}</span>
+                        <span>📥 ${m.downloads.toLocaleString()}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="applyModpack(${m.id})" class="flex-1 btn-primary py-2 rounded-lg text-xs flex items-center justify-center gap-1">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                            Применить
+                        </button>
+                        <button onclick="viewModpackDetails(${m.id})" class="px-3 py-2 rounded-lg bg-white/5 text-gray-400 text-xs hover:bg-white/10 transition-colors">Подробнее</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterModpacks(cat) {
+            selectedModpackCategory = cat;
+            document.querySelectorAll('.modpack-cat-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-gray-400');
+                if (btn.dataset.cat === cat) {
+                    btn.classList.add('tab-active');
+                    btn.classList.remove('text-gray-400');
+                }
+            });
+            renderModpacks();
+        }
+
+        function renderCharts() {
+            const tpsContainer = document.getElementById('tps-chart');
+            const tpsData = [19.5, 19.8, 19.2, 18.9, 19.6, 19.9, 19.7, 18.5, 19.3, 19.8, 19.9, 20.0, 19.5, 19.1, 18.8, 19.4, 19.7, 19.9, 19.6, 19.8, 19.5, 19.2, 19.7, 19.8];
+            tpsContainer.innerHTML = tpsData.map((v) => `
+                <div class="flex-1 chart-bar rounded-t bg-gradient-to-t from-mc-accent/30 to-mc-accent hover:from-mc-accent/50 hover:to-mc-accent transition-all cursor-pointer" style="height: ${((v - 18) / 2) * 100}%" title="TPS: ${v}"></div>
+            `).join('');
+
+            const playersContainer = document.getElementById('players-chart');
+            const playersData = [45, 32, 18, 12, 8, 15, 42, 89, 134, 156, 142, 128, 115, 98, 87, 102, 145, 167, 178, 156, 134, 98, 67, 52];
+            playersContainer.innerHTML = playersData.map((v) => `
+                <div class="flex-1 chart-bar rounded-t bg-gradient-to-t from-mc-purple/30 to-mc-purple hover:from-mc-purple/50 hover:to-mc-purple transition-all cursor-pointer" style="height: ${(v / 200) * 100}%" title="Игроков: ${v}"></div>
+            `).join('');
+        }
+
+        function startServer(id) {
+            const server = servers.find(s => s.id === id);
+            if (server) {
+                server.status = 'starting';
+                renderServers();
+                renderDashboardServers();
+                showToast(`Сервер "${server.name}" запускается...`);
+
+                setTimeout(() => {
+                    server.status = 'online';
+                    server.players = Math.floor(Math.random() * 30) + 1;
+                    server.tps = (19 + Math.random()).toFixed(1);
+                    renderServers();
+                    renderDashboardServers();
+                    showToast(`Сервер "${server.name}" запущен! ✅`);
+                }, 2000);
+            }
+        }
+
+        function stopServer(id) {
+            const server = servers.find(s => s.id === id);
+            if (server) {
+                server.status = 'offline';
+                server.players = 0;
+                server.tps = 0;
+                renderServers();
+                renderDashboardServers();
+                showToast(`Сервер "${server.name}" остановлен`);
+            }
+        }
+
+        function restartServer(id) {
+            const server = servers.find(s => s.id === id);
+            if (server) {
+                server.status = 'starting';
+                server.players = 0;
+                renderServers();
+                showToast(`Сервер "${server.name}" перезапускается...`);
+
+                setTimeout(() => {
+                    server.status = 'online';
+                    server.players = Math.floor(Math.random() * 30) + 1;
+                    server.tps = (19 + Math.random()).toFixed(1);
+                    renderServers();
+                    showToast(`Сервер "${server.name}" перезапущен! ✅`);
+                }, 2500);
+            }
+        }
+
+        function openServerDetail(id) {
+            const server = servers.find(s => s.id === id);
+            if (!server) return;
+
+            const modal = document.getElementById('server-detail-modal');
+            const content = document.getElementById('server-detail-content');
+
+            content.innerHTML = `
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-12 h-12 rounded-xl" viewBox="0 0 48 48" fill="none">
+                            <rect width="48" height="48" rx="10" fill="#1a1a2e"/>
+                            <rect x="10" y="14" width="8" height="8" fill="#00ff88" rx="2"/>
+                            <rect x="20" y="14" width="8" height="8" fill="#a855f7" rx="2"/>
+                            <rect x="30" y="14" width="8" height="8" fill="#00ff88" rx="2"/>
+                            <rect x="10" y="24" width="8" height="8" fill="#a855f7" rx="2"/>
+                            <rect x="20" y="24" width="8" height="8" fill="#00ff88" rx="2"/>
+                            <rect x="30" y="24" width="8" height="8" fill="#a855f7" rx="2"/>
+                        </svg>
+                        <div>
+                            <h3 class="text-lg font-semibold">${server.name}</h3>
+                            <p class="text-sm text-gray-500">${server.type} • ${server.core} • ${server.version}</p>
+                        </div>
+                    </div>
+                    <button onclick="closeServerDetail()" class="text-gray-500 hover:text-white transition-colors">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                    <div class="bg-white/5 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Статус</p>
+                        <p class="text-sm font-medium flex items-center justify-center gap-1 mt-1">
+                            <span class="status-dot status-${server.status}"></span>
+                            ${server.status === 'online' ? 'Онлайн' : server.status === 'starting' ? 'Запуск...' : 'Оффлайн'}
+                        </p>
+                    </div>
+                    <div class="bg-white/5 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Игроки</p>
+                        <p class="text-sm font-medium text-mc-accent mt-1">${server.players}/${server.maxPlayers}</p>
+                    </div>
+                    <div class="bg-white/5 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">TPS</p>
+                        <p class="text-sm font-medium ${server.tps >= 19 ? 'text-mc-accent' : 'text-mc-warn'} mt-1">${server.tps}</p>
+                    </div>
+                    <div class="bg-white/5 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Модов</p>
+                        <p class="text-sm font-medium text-mc-purple mt-1">${server.mods}</p>
+                    </div>
+                </div>
+
+                <div class="glass rounded-xl p-4 mb-4 border border-mc-accent/20">
+                    <div class="flex items-center gap-2 mb-2">
+                        <svg class="w-6 h-6 rounded bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad6)"><defs><linearGradient id="ai-grad6" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                        <span class="text-sm font-medium text-mc-accent">AI Статус</span>
+                    </div>
+                    <p class="text-xs text-gray-400">
+                        ${server.aiOptimized
+                            ? '✅ AI активна. Автоматическая оптимизация включена. Последняя оптимизация: 5 минут назад.'
+                            : '⚠️ AI оптимизация не включена. Рекомендуется активировать для лучшей производительности.'}
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    ${server.status === 'online' ? `
+                        <button onclick="stopServer(${server.id});closeServerDetail()" class="py-2.5 rounded-lg bg-red-500/10 text-red-400 text-sm hover:bg-red-500/20 transition-colors">Стоп</button>
+                        <button onclick="restartServer(${server.id});closeServerDetail()" class="py-2.5 rounded-lg bg-mc-warn/10 text-mc-warn text-sm hover:bg-mc-warn/20 transition-colors">Рестарт</button>
+                    ` : `
+                        <button onclick="startServer(${server.id});closeServerDetail()" class="col-span-2 py-2.5 rounded-lg bg-mc-accent/10 text-mc-accent text-sm hover:bg-mc-accent/20 transition-colors">Старт</button>
+                    `}
+                    <button onclick="closeServerDetail();switchTab('ai-assistant')" class="py-2.5 rounded-lg bg-mc-purple/10 text-mc-purple text-sm hover:bg-mc-purple/20 transition-colors">AI Помощь</button>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeServerDetail() {
+            document.getElementById('server-detail-modal').classList.add('hidden');
+        }
+
+        function openCreateServerModal() {
+            document.getElementById('create-server-modal').classList.remove('hidden');
+        }
+
+        function closeCreateServerModal() {
+            document.getElementById('create-server-modal').classList.add('hidden');
+        }
+
+        function updateVersionCoreCompatibility() {
+            const version = document.getElementById('new-server-version').value;
+            const coreSelect = document.getElementById('new-server-core');
+            const availableCores = versionCoreMap[version] || ['Paper', 'Purpur', 'Forge', 'Fabric'];
+
+            const currentCore = coreSelect.value;
+            coreSelect.innerHTML = '';
+            availableCores.forEach(core => {
+                const option = document.createElement('option');
+                option.value = core.toLowerCase();
+                option.textContent = core;
+                if (core === 'Paper') option.selected = true;
+                coreSelect.appendChild(option);
+            });
+        }
+
+        function updateServerTypeOptions() {
+            const type = document.getElementById('new-server-type').value;
+            document.getElementById('ai-suggestion').textContent = typeSuggestions[type] || '';
+        }
+
+        function createServer() {
+            const name = document.getElementById('new-server-name').value || 'Новый сервер';
+            const type = document.getElementById('new-server-type').value;
+            const version = document.getElementById('new-server-version').value;
+            const core = document.getElementById('new-server-core').value;
+            const ram = parseInt(document.getElementById('new-server-ram').value);
+            const maxPlayers = parseInt(document.getElementById('new-server-players').value);
+
+            const coreDisplay = core.charAt(0).toUpperCase() + core.slice(1);
+
+            const newServer = {
+                id: servers.length + 1,
+                name: name,
+                type: type,
+                status: 'starting',
+                version: version,
+                core: coreDisplay,
+                ram: ram,
+                players: 0,
+                maxPlayers: maxPlayers,
+                tps: 0,
+                uptime: '0д 0ч',
+                mods: 0,
+                aiOptimized: true
+            };
+
+            servers.push(newServer);
+            document.getElementById('server-count-badge').textContent = servers.length;
+            closeCreateServerModal();
+            renderServers();
+            renderDashboardServers();
+            showToast(`Сервер "${name}" создаётся с AI-конфигурацией...`);
+
+            setTimeout(() => {
+                newServer.status = 'online';
+                newServer.tps = 20.0;
+                newServer.mods = type === 'modded' ? Math.floor(Math.random() * 100) + 20 : Math.floor(Math.random() * 10);
+                renderServers();
+                renderDashboardServers();
+                showToast(`Сервер "${name}" успешно создан и запущен! ✅`);
+            }, 3000);
+        }
+
+        function openModpackModal() {
+            document.getElementById('modpack-modal').classList.remove('hidden');
+        }
+
+        function closeModpackModal() {
+            document.getElementById('modpack-modal').classList.add('hidden');
+        }
+
+        function selectModpackCategory(cat) {
+            selectedModpackCategory = cat;
+            document.querySelectorAll('.modpack-cat-option').forEach(btn => {
+                btn.classList.remove('tab-active');
+                if (btn.dataset.cat === cat) {
+                    btn.classList.add('tab-active');
+                }
+            });
+        }
+
+        function generateModpack() {
+            const name = document.getElementById('modpack-name').value || 'AI Модпак';
+            const statusEl = document.getElementById('modpack-ai-status');
+            const progressEl = document.getElementById('modpack-ai-progress');
+            const statusText = document.getElementById('modpack-ai-status-text');
+            const btn = document.getElementById('modpack-generate-btn');
+
+            statusEl.classList.remove('hidden');
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+
+            const steps = [
+                { text: 'AI анализирует совместимость модов...', progress: 20 },
+                { text: 'Проверка зависимостей между модами...', progress: 45 },
+                { text: 'Оптимизация конфигураций...', progress: 70 },
+                { text: 'Создание профиля сборки...', progress: 90 },
+                { text: 'Генерация завершена! ✅', progress: 100 }
+            ];
+
+            let step = 0;
+            const interval = setInterval(() => {
+                if (step < steps.length) {
+                    statusText.textContent = steps[step].text;
+                    progressEl.style.width = steps[step].progress + '%';
+                    step++;
+                } else {
+                    clearInterval(interval);
+
+                    const modCount = parseInt(document.getElementById('modpack-modcount').value);
+                    const versionVal = document.getElementById('modpack-version').value.split(' ')[0];
+                    const newModpack = {
+                        id: modpacks.length + 1,
+                        name: name,
+                        category: selectedModpackCategory,
+                        version: versionVal,
+                        modCount: modCount,
+                        description: document.getElementById('modpack-desc').value || 'AI-сгенерированный модпак с проверенной совместимостью.',
+                        compatibility: (98 + Math.random() * 2).toFixed(1),
+                        rating: (4.5 + Math.random() * 0.5).toFixed(1),
+                        downloads: 0,
+                        aiGenerated: true
+                    };
+                    modpacks.unshift(newModpack);
+
+                    closeModpackModal();
+                    renderModpacks();
+                    showToast(`Модпак "${name}" успешно создан! `);
+
+                    statusEl.classList.add('hidden');
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50');
+                    document.getElementById('modpack-name').value = '';
+                    document.getElementById('modpack-desc').value = '';
+                }
+            }, 800);
+        }
+
+        function applyModpack(id) {
+            const modpack = modpacks.find(m => m.id === id);
+            if (modpack) {
+                showToast(`Модпак "${modpack.name}" применяется к серверу...`);
+                setTimeout(() => {
+                    showToast(`Модпак "${modpack.name}" успешно применён! ✅`);
+                }, 2000);
+            }
+        }
+
+        function viewModpackDetails(id) {
+            const modpack = modpacks.find(m => m.id === id);
+            if (modpack) {
+                showToast(`Модпак "${modpack.name}": ${modpack.modCount} модов, совместимость ${modpack.compatibility}%`);
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (!message) return;
+
+            addChatMessage(message, 'user');
+            input.value = '';
+
+            const typingEl = document.createElement('div');
+            typingEl.id = 'typing-indicator';
+            typingEl.className = 'flex items-start gap-3';
+            typingEl.innerHTML = `
+                <svg class="w-8 h-8 rounded-lg flex-shrink-0 bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad7)"><defs><linearGradient id="ai-grad7" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                <div class="chat-bubble chat-ai">
+                    <div class="typing-indicator"><span></span><span></span><span></span></div>
+                </div>
+            `;
+            document.getElementById('chat-messages').appendChild(typingEl);
+            scrollChat();
+
+            setTimeout(() => {
+                typingEl.remove();
+                const response = getAIResponse(message);
+                addChatMessage(response, 'ai');
+            }, 1500 + Math.random() * 1000);
+        }
+
+        function sendQuickMessage(message) {
+            document.getElementById('chat-input').value = message;
+            sendMessage();
+        }
+
+        function addChatMessage(text, sender) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-3 animate-fade-in';
+
+            if (sender === 'ai') {
+                div.innerHTML = `
+                    <svg class="w-8 h-8 rounded-lg flex-shrink-0 bg-gradient-to-br from-mc-accent/20 to-mc-purple/20 p-1" viewBox="0 0 24 24" fill="none" stroke="url(#ai-grad8)"><defs><linearGradient id="ai-grad8" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#00ff88"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+                    <div class="chat-bubble chat-ai">${text}</div>
+                `;
+            } else {
+                div.innerHTML = `
+                    <div class="flex-1"></div>
+                    <div class="chat-bubble chat-user">${text}</div>
+                `;
+            }
+
+            container.appendChild(div);
+            scrollChat();
+        }
+
+        function getAIResponse(message) {
+            const lower = message.toLowerCase();
+
+            for (const [key, value] of Object.entries(aiResponses)) {
+                if (lower.includes(key.toLowerCase().substring(0, 6)) || lower.includes(key.toLowerCase().substring(0, 4))) {
+                    return value;
+                }
+            }
+
+            if (lower.includes('neoforge') || lower.includes('neo forge') || lower.includes('неофорж')) {
+                return aiResponses['NeoForge'];
+            }
+
+            if (lower.includes('верси') && (lower.includes('1.7') || lower.includes('1.10') || lower.includes('1.12') || lower.includes('1.21'))) {
+                return '📌 <b>Поддерживаемые версии:</b><br><br>🆕 <b>Новые версии:</b><br>• 1.21.11 (NeoForge)<br>• 1.21.4 (NeoForge/Fabric/Paper)<br>• 1.21.1 (NeoForge/Fabric/Paper)<br><br>📦 <b>Стабильные:</b><br>• 1.20.4 (NeoForge/Forge/Fabric/Paper)<br>• 1.20.1 (Forge/Fabric/Paper)<br><br>🏛️ <b>Классические:</b><br>• 1.16.5 (Forge/Fabric)<br>• 1.12.2 (Forge) — золотой стандарт модов<br>• 1.10.2 (Forge) — классика<br>• 1.7.10 (Forge) — легенда<br><br>Для версий 1.20.2+ доступно ядро <b>NeoForge</b>!';
+            }
+
+            if ((lower.includes('сервер') || lower.includes('созда')) && (lower.includes('новый') || lower.includes('создать'))) {
+                return '️ <b>Создание сервера:</b><br><br>Я могу помочь создать новый сервер с AI-конфигурацией. Доступные типы:<br>• Выживание<br>• Творчество<br>• Мини-игры<br>• RPG<br>• Модпаковый<br>• Ванильный<br><br>Нажмите "Создать сервер" в панели навигации.';
+            }
+
+            if (lower.includes('лаг') || lower.includes('тормоз') || lower.includes('производительность')) {
+                return aiResponses['Почему лагает сервер?'];
+            }
+
+            if (lower.includes('мод') || lower.includes('модпак')) {
+                return aiResponses['Создай модпак для выживания'];
+            }
+
+            if (lower.includes('плаги') || lower.includes('плагин')) {
+                return aiResponses['Какие плагины для сервера лучше?'];
+            }
+
+            if (lower.includes('tps') || lower.includes('оптимиз')) {
+                return aiResponses['Как оптимизировать TPS сервера?'];
+            }
+
+            return '🤖 Я AI-ассистент CraftHost. Могу помочь с:<br><br>• Созданием и управлением серверами<br>• Генерацией модпаков с проверкой совместимости<br>• Оптимизацией производительности<br>• Поддержкой версий от 1.7.10 до 1.21.11<br>• Ядрами: Forge, NeoForge, Fabric, Paper, Purpur<br><br>Попробуйте спросить что-то конкретное!';
+        }
+
+        function scrollChat() {
+            const container = document.getElementById('chat-messages');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function startRealTimeUpdates() {
+            setInterval(() => {
+                servers.forEach(s => {
+                    if (s.status === 'online') {
+                        s.players = Math.max(0, s.players + Math.floor(Math.random() * 5) - 3);
+                        s.players = Math.min(s.players, s.maxPlayers);
+                        s.tps = Math.min(20, Math.max(17, s.tps + (Math.random() * 0.4 - 0.2)));
+                    }
+                });
+
+                const totalPlayers = servers.reduce((sum, s) => sum + s.players, 0);
+                document.getElementById('stat-players').textContent = totalPlayers;
+
+                renderDashboardServers();
+                renderServers();
+                updateResourceUsage();
+            }, 3000);
+        }
+
+        function updateResourceUsage() {
+            const cpu = 35 + Math.random() * 30;
+            const ram = 60 + Math.random() * 25;
+            const disk = 30 + Math.random() * 10;
+
+            document.getElementById('cpu-val').textContent = Math.round(cpu) + '%';
+            document.getElementById('cpu-bar').style.width = cpu + '%';
+            document.getElementById('ram-val').textContent = Math.round(ram) + '%';
+            document.getElementById('ram-bar').style.width = ram + '%';
+            document.getElementById('disk-val').textContent = Math.round(disk) + '%';
+            document.getElementById('disk-bar').style.width = disk + '%';
+
+            document.getElementById('traffic-in').textContent = (15 + Math.random() * 20).toFixed(1) + ' MB/s';
+            document.getElementById('traffic-out').textContent = (10 + Math.random() * 15).toFixed(1) + ' MB/s';
+        }
+
+        function updateAIProgress() {
+            setInterval(() => {
+                const p1 = document.getElementById('ai-progress-1');
+                const p2 = document.getElementById('ai-progress-2');
+                if (p1) {
+                    const current = parseFloat(p1.style.width);
+                    p1.style.width = (current >= 100 ? 0 : current + 0.5) + '%';
+                }
+                if (p2) {
+                    const current = parseFloat(p2.style.width);
+                    p2.style.width = (current >= 100 ? 0 : current + 0.2) + '%';
+                }
+            }, 200);
+        }
+
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.opacity = Math.random() * 0.3;
+                particle.style.animation = `float ${3 + Math.random() * 4}s ease-in-out infinite`;
+                particle.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(particle);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-mc-accent bg-mc-panel',
+                error: 'border-red-500 bg-mc-panel',
+                info: 'border-mc-purple bg-mc-panel'
+            };
+            const icons = {
+                success: '✓',
+                error: '✗',
+                info: 'ℹ'
+            };
+
+            toast.className = `glass rounded-xl px-4 py-3 border-l-4 ${colors[type]} flex items-center gap-3 animate-slide-up min-w-[280px]`;
+            toast.innerHTML = `
+                <span class="text-lg ${type === 'success' ? 'text-mc-accent' : type === 'error' ? 'text-red-400' : 'text-mc-purple'}">${icons[type]}</span>
+                <span class="text-sm">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                toast.style.transition = 'all 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
+
